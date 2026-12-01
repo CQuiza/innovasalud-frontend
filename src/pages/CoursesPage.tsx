@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { toast } from 'sonner'
 import { useAuth } from '../context/AuthContext'
 import { useCourses, useCreateCourse, useUpdateCourse, useUploadCourseImage } from '../hooks/useCourses'
@@ -22,11 +22,25 @@ export default function CoursesPage() {
   const canManage = user && ['superuser', 'admin', 'teacher'].includes(user.role)
 
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Course | null>(null)
 
-  const { data: courses, isLoading } = useCourses()
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const skip = (page - 1) * PAGE_SIZE
+  const { data: coursesData, isLoading } = useCourses({
+    skip,
+    limit: PAGE_SIZE,
+    search: debouncedSearch || undefined,
+  })
   const { data: users } = useUsers({ role: 'teacher', limit: 500 })
   const { data: certTypes } = useCertificateTypes({ limit: 2000 })
   const createCourse = useCreateCourse()
@@ -44,17 +58,8 @@ export default function CoursesPage() {
     return Object.fromEntries(certTypes.map((t) => [t.id, t.name]))
   }, [certTypes])
 
-  const filtered = useMemo(() => {
-    if (!courses) return []
-    const q = search.toLowerCase()
-    return courses.filter((c) =>
-      c.title.toLowerCase().includes(q) ||
-      (c.description && c.description.toLowerCase().includes(q))
-    )
-  }, [courses, search])
-
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
-  const pageData = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const totalPages = Math.ceil((coursesData?.total ?? 0) / PAGE_SIZE)
+  const pageData = coursesData?.items ?? []
 
   function openCreate() { setEditing(null); setModalOpen(true) }
   function openEdit(c: Course) { setEditing(c); setModalOpen(true) }
@@ -71,16 +76,17 @@ export default function CoursesPage() {
     try {
       let course: Course
       if (editing) {
-        course = await updateCourse.mutateAsync(payload) as unknown as Course
+        course = await updateCourse.mutateAsync(payload)
         if (data.imageFile) {
           await uploadImage.mutateAsync({ courseId: course.id, file: data.imageFile })
         }
         toast.success('Curso actualizado correctamente')
       } else {
-        course = await createCourse.mutateAsync(payload) as unknown as Course
+        course = await createCourse.mutateAsync(payload)
         if (data.imageFile) {
           await uploadImage.mutateAsync({ courseId: course.id, file: data.imageFile })
         }
+        setPage(1)
         toast.success('Curso creado correctamente')
       }
       setModalOpen(false); setEditing(null)

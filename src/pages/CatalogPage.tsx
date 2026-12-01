@@ -3,14 +3,28 @@ import { useCourses } from '../hooks/useCourses'
 import { Link } from 'react-router-dom'
 import Skeleton from '../components/atoms/Skeleton'
 import ImageLightbox from '../components/molecules/ImageLightbox'
+import Pagination from '../components/molecules/Pagination'
 import PublicFooter from '../components/organisms/PublicFooter'
 import { config } from '../config'
 import { FaGraduationCap, FaClock } from 'react-icons/fa'
 
+const PAGE_SIZE = 12
+
 export default function CatalogPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { data: courses, isLoading } = useCourses({ limit: 50 })
-  const published = (courses || []).filter((c) => c.status === 'published')
+  const [page, setPage] = useState(1)
+  const { data: coursesData, isLoading } = useCourses({
+    public: true,
+    skip: (page - 1) * PAGE_SIZE,
+    limit: PAGE_SIZE,
+  })
+  const published = coursesData?.items ?? []
+  const totalPages = Math.ceil((coursesData?.total ?? 0) / PAGE_SIZE)
+
+  function handlePageChange(next: number) {
+    setPage(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   return (
     <div className="min-h-screen bg-content-50">
@@ -65,47 +79,54 @@ export default function CatalogPage() {
             <p className="mt-1 text-sm text-neutral-400">Vuelve a consultar más tarde.</p>
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {published.map((course) => (
-              <div key={course.id} className="group rounded-xl border border-neutral-200 bg-white transition-shadow hover:shadow-md overflow-hidden">
-                {course.preset_image ? (
-                  <ImageLightbox
-                    src={`/courses_images/${course.preset_image}.png`}
-                    alt={course.title}
-                    className="w-100"
-                    style={{ height: 160, objectFit: 'cover' }}
-                  />
-                ) : course.image_url ? (
-                  <ImageLightbox
-                    src={`${config.apiUrl}/courses/${course.id}/image`}
-                    alt={course.title}
-                    className="w-100"
-                    style={{ height: 160, objectFit: 'cover' }}
-                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
-                  />
-                ) : (
-                  <ImageLightbox
-                    src="/default-course-image.png"
-                    alt={course.title}
-                    className="w-100"
-                    style={{ height: 160, objectFit: 'cover' }}
-                  />
-                )}
-                <div className="p-6">
-                <h3 className="text-lg font-semibold text-neutral-900 group-hover:text-bar-600 transition-colors">
-                  {course.title}
-                </h3>
-                {course.description && (
-                  <p className="mt-2 text-sm text-neutral-500 line-clamp-3 text-justify">{course.description}</p>
-                )}
-                <div className="mt-4 flex items-center gap-1.5 text-xs text-neutral-400">
-                  <FaClock className="h-3.5 w-3.5" />
-                  <span>Curso disponible</span>
+          <>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {published.map((course) => (
+                <div key={course.id} className="group rounded-xl border border-neutral-200 bg-white transition-shadow hover:shadow-md overflow-hidden">
+                  {course.preset_image ? (
+                    <ImageLightbox
+                      src={`/courses_images/${course.preset_image}.png`}
+                      alt={course.title}
+                      className="w-100"
+                      style={{ height: 160, objectFit: 'cover' }}
+                    />
+                  ) : course.image_url ? (
+                    <ImageLightbox
+                      src={`${config.apiUrl}/courses/${course.id}/image`}
+                      alt={course.title}
+                      className="w-100"
+                      style={{ height: 160, objectFit: 'cover' }}
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+                    />
+                  ) : (
+                    <ImageLightbox
+                      src="/default-course-image.png"
+                      alt={course.title}
+                      className="w-100"
+                      style={{ height: 160, objectFit: 'cover' }}
+                    />
+                  )}
+                  <div className="p-6">
+                    <h3 className="text-lg font-semibold text-neutral-900 group-hover:text-bar-600 transition-colors">
+                      {course.title}
+                    </h3>
+                    {course.description && (
+                      <p className="mt-2 text-sm text-neutral-500 line-clamp-3 text-justify">{course.description}</p>
+                    )}
+                    <div className="mt-4 flex items-center gap-1.5 text-xs text-neutral-400">
+                      <FaClock className="h-3.5 w-3.5" />
+                      <span>Curso disponible</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              ))}
             </div>
-            ))}
-          </div>
+            {totalPages > 1 && (
+              <div className="mt-8">
+                <Pagination page={page} totalPages={totalPages} onPageChange={handlePageChange} />
+              </div>
+            )}
+          </>
         )}
       </section>
 

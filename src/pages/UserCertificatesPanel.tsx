@@ -37,7 +37,8 @@ export default function UserCertificatesPanel() {
     { enabled: uid > 0 },
   )
   const { data: certTypes } = useCertificateTypes({ limit: 2000 })
-  const { data: courses } = useCourses()
+  const { data: coursesData } = useCourses({ limit: 500 })
+  const courses = useMemo(() => coursesData?.items ?? [], [coursesData])
   const { data: enrollments } = useEnrollments(
     { user_id: uid },
     { enabled: uid > 0 },
@@ -87,7 +88,6 @@ export default function UserCertificatesPanel() {
   }, [certTypes])
 
   const courseByCertTypeId = useMemo(() => {
-    if (!courses) return {} as Record<number, { id: number; title: string }>
     const map: Record<number, { id: number; title: string }> = {}
     for (const c of courses) {
       if (c.certificate_type_id != null) {

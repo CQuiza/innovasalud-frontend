@@ -39,3 +39,8 @@ export interface CoursePublic {
   image_url: string | null
   status: CourseStatus
 }
+
+export interface CourseListResponse {
+  items: Course[]
+  total: number
+}
