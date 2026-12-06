@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useCourses } from '../hooks/useCourses'
 import { Link } from 'react-router-dom'
 import Skeleton from '../components/atoms/Skeleton'
 import ImageLightbox from '../components/molecules/ImageLightbox'
 import Pagination from '../components/molecules/Pagination'
+import SearchBar from '../components/molecules/SearchBar'
 import PublicFooter from '../components/organisms/PublicFooter'
 import { config } from '../config'
 import { FaGraduationCap, FaClock } from 'react-icons/fa'
@@ -13,10 +14,13 @@ const PAGE_SIZE = 12
 export default function CatalogPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const { data: coursesData, isLoading } = useCourses({
     public: true,
     skip: (page - 1) * PAGE_SIZE,
     limit: PAGE_SIZE,
+    search: debouncedSearch || undefined,
   })
   const published = coursesData?.items ?? []
   const totalPages = Math.ceil((coursesData?.total ?? 0) / PAGE_SIZE)
@@ -25,6 +29,14 @@ export default function CatalogPage() {
     setPage(next)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search)
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
 
   return (
     <div className="min-h-screen bg-content-50">
@@ -62,6 +74,15 @@ export default function CatalogPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-6 py-12">
+        <div className="mx-auto mb-6 max-w-xl">
+          <SearchBar value={search} onChange={setSearch} placeholder="Buscar curso por nombre..." />
+        </div>
+        {!isLoading && (
+          <p className="mb-4 text-center text-sm text-neutral-500">
+            {(coursesData?.total ?? 0)} curso{(coursesData?.total ?? 0) === 1 ? '' : 's'}
+            {debouncedSearch ? ` para “${debouncedSearch}”` : ''}
+          </p>
+        )}
         {isLoading ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -75,8 +96,12 @@ export default function CatalogPage() {
         ) : published.length === 0 ? (
           <div className="rounded-xl border border-neutral-200 bg-white p-12 text-center">
             <FaGraduationCap className="mx-auto h-12 w-12 text-neutral-300" />
-            <p className="mt-4 text-lg font-medium text-neutral-600">No hay cursos disponibles por el momento</p>
-            <p className="mt-1 text-sm text-neutral-400">Vuelve a consultar más tarde.</p>
+            <p className="mt-4 text-lg font-medium text-neutral-600">
+              {debouncedSearch ? `No encontramos cursos para “${debouncedSearch}”` : 'No hay cursos disponibles por el momento'}
+            </p>
+            <p className="mt-1 text-sm text-neutral-400">
+              {debouncedSearch ? 'Prueba con otra palabra o revisa la ortografía.' : 'Vuelve a consultar más tarde.'}
+            </p>
           </div>
         ) : (
           <>
